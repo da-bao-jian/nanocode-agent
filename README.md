@@ -1,0 +1,148 @@
+# swarm
+
+Ride a coding swarm on any git repo, in the style of
+[Effective Swarm Riding for Engineers](https://www.paradigm.xyz/writing/swarms).
+Built on [nanocode](https://nanocode.xyz).
+
+- **Claude coordinates.** By default Fable 5.2 measures, splits the goal, reviews diffs, reruns
+  checks and commits.
+- **Codex builds.** By default Astra 6.2 workers write the code, several at the same time, each
+  on its own files.
+- **Your checkout stays untouched.** Each run gets its own git worktree and branch
+  `swarm/<run-id>`. You review and merge.
+- **Sandboxed.** The whole process tree runs under macOS Seatbelt (see below).
+- **Durable.** Every turn, tool call and worker is journaled. Stop or crash, then `swarm resume`.
+- **Steerable.** Type a message while it runs to redirect the coordinator.
+
+## Install
+
+Needs macOS, [Rust](https://rustup.rs), tmux (`brew install tmux`), and Claude Code and the
+Codex CLI, both signed in.
+
+```bash
+git clone https://github.com/da-bao-jian/nanocode-agent ~/dev/nanocode-agent
+~/dev/nanocode-agent/install.sh   # installs `swarm` to ~/.cargo/bin and /swarm to ~/.claude/skills/swarm
+```
+
+To update, run `git pull` and then `./install.sh` again.
+
+Logins: it uses your existing Claude Code login and your Codex CLI login (`~/.codex/auth.json`),
+so nothing else is needed. `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` override them. For big swarms,
+API keys avoid plan rate limits.
+
+## Use
+
+```bash
+# Say the goal like the article says: ambitious and measurable
+swarm run --repo ~/dev/app "Make the order matcher in src/matcher.rs 10x faster"
+
+# Or use a recipe from the article (see `swarm recipes`)
+swarm run --repo ~/dev/app --recipe dst "the settlement engine in src/settle"
+swarm run --repo ~/dev/app --recipe difftest "our parser against the reference in vendor/ref"
+
+# Leave it for the night, with guard rails
+swarm run --repo ~/dev/app --max-cost 40 --max-minutes 480 "Differentially test X against Y and close all gaps"
+
+# While it runs: type to steer, /status for the worker table and cost, /stop or Ctrl-C to pause
+swarm runs                                   # list runs
+swarm resume <run-id>                        # continue a stopped or crashed run
+swarm resume <run-id> "Now cover the cancel path too"   # next turn on the same session
+```
+
+Then review and merge like any branch:
+
+```bash
+cd ~/dev/app && git log --oneline main..swarm/<run-id> && git merge swarm/<run-id>
+git worktree remove .claude/worktrees/swarm-<run-id>
+```
+
+### From Claude Code: `/swarm`
+
+```text
+/swarm ~/dev/app "Make the order matcher in src/matcher.rs 10x faster" --max-minutes 120
+```
+
+Claude Code starts the run in tmux session `swarm-<run-id>`, watches its log, and tells you
+when workers start and finish. Ask it to steer, show status or stop. When the run ends, it
+reviews the branch and runs the tests before it recommends a merge. To watch live yourself,
+run `tmux attach -t swarm-<run-id>` (Ctrl-B then D to leave it running).
+
+The skill is `skill/SKILL.md`, and its helper is `skill/swarmctl.py`
+(`start`, `watch`, `send`, `stop`, `list`). Run `./install.sh` after a change to copy them to
+`~/.claude/skills/swarm/`.
+
+### Limits on a Claude or ChatGPT plan
+
+On a plan you are not billed per token, so `--max-cost` is a usage meter: the dollars the run
+would cost on the API. The plan's own limits (Claude's 5-hour and weekly windows, the Codex
+plan limits) still apply.
+
+- Use `--max-minutes` as the main limit.
+- Use `--max` (fewer workers) and `--thinking medium` to use the plan more slowly.
+- Check what is left with `/usage` in Claude Code and `/status` in the Codex CLI.
+- When Claude rate-limits, nanocode waits for the `retry-after` time and tries again. When a
+  Codex worker reaches its plan limit, the worker can fail. Stop the run, and resume it after
+  the window resets.
+
+### Options
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--coordinator` | `claude:fable` | Coordinator as `harness:model` (`claude:opus`, `codex:sol`, ...) |
+| `--worker` | `codex:astra` | Worker model; repeat to offer several, first is the default |
+| `--max` | `6` | Most workers running at the same time |
+| `--thinking` | `high` | Reasoning effort: `low` to `max` |
+| `--base` | `HEAD` | Branch point of the run's worktree |
+| `--in-place` | off | Work in the current checkout instead of a worktree |
+| `--web` | off | Turn on web search |
+| `--max-cost` | none | USD limit per drive. At the limit the coordinator is told to wrap up; at 1.25× the run stops (resumable) |
+| `--max-minutes` | none | Time limit per drive, same rules as `--max-cost` |
+| `--allow-write` | | Extra folder the sandbox may write (repeatable) |
+| `--deny-read` | | Extra folder the sandbox may not read (repeatable) |
+| `--no-sandbox` | off | Run with your full permissions |
+
+## Sandbox
+
+nanocode's shell runs commands with your user permissions, and workers run unattended. So
+`swarm` re-runs itself under `/usr/bin/sandbox-exec` (`src/sandbox.rs`). The profile of each run
+is saved as `~/.swarm/runs/<id>/sandbox.sb`.
+
+- **Writes:** nothing in your home folder except the run's worktree, the repo's `.git`,
+  `~/.nanocode`, the Codex login file, build caches (cargo, npm, pnpm, bun, foundry, ...), and
+  `--allow-write` paths.
+- **No reads or writes:** `~/.ssh`, `~/.gnupg`, `~/.aws`, `~/.config/env`, `~/.config/gcloud`,
+  `~/.config/vastai`, `~/.config/gh`, `~/.docker`, `~/.kube`, `~/.foundry/keystores`, browser
+  profiles, `~/.netrc`, `~/.npmrc`, and `--deny-read` paths.
+- **Network:** open, because the models are remote. A worker can still reach the internet.
+
+## Files
+
+- `~/.swarm/runs/<id>/run.json`: run settings and session ID
+- `~/.swarm/runs/<id>/events.jsonl`: coordinator events, worker spawns, tool calls, completions
+- `~/.swarm/runs/<id>/report-<turn>.md`: worker table, git summary, coordinator report
+- `~/.nanocode/sessions.jsonl`: nanocode's journal, used by `resume`
+
+## How it is built
+
+| File | Role |
+|---|---|
+| `src/main.rs` | CLI; also serves as `psh`, the shell of every agent command |
+| `src/drive.rs` | Runtime, coordinator, live tree view, steering, report |
+| `src/coordinator.rs` | The coordinator's standing instructions |
+| `src/recipes.rs` | Goal templates from the article |
+| `src/sandbox.rs` | Seatbelt profile and re-exec |
+| `src/git.rs` | Worktree and branch per run |
+| `src/store.rs` | Run records |
+
+Notes from building it:
+
+- nanocode runs on its own executor (`nanocode-executor`), not Tokio. The docs'
+  `#[tokio::main]` example fails with `TokioRuntimeUnavailable`.
+- The host binary must make psh its shell (`nanocode_psh::serve_if_requested`,
+  `nanocode_home::shell::choose`, `nanocode_psh_embedded::embed`), or every command fails with
+  `this host has not made psh its shell`.
+- The coordinator can end a turn while workers still run; nanocode starts a new coordinator
+  turn when their results arrive. So a drive ends only when the coordinator is idle and no
+  worker is active, not when the first turn returns.
+- Passing `.tools(...)` replaces Claude's default Bash/Read/Edit/Write. Use
+  `nanocode::hand::tools_with(dir, HandFiles::Confined)` to keep them.

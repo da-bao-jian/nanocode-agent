@@ -1,0 +1,21 @@
+[package]
+name = "nanocode-agent"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+clap = { version = "4.6.10", features = ["derive"] }
+nanocode = { git = "https://github.com/nanocodexyz/nanocode", rev = "8d86c09a019323949f81b40475ad41bff240b30e" }
+nanocode-executor = { git = "https://github.com/nanocodexyz/nanocode", rev = "8d86c09a019323949f81b40475ad41bff240b30e" }
+nanocode-home = { git = "https://github.com/nanocodexyz/nanocode", rev = "8d86c09a019323949f81b40475ad41bff240b30e" }
+nanocode-process = { git = "https://github.com/nanocodexyz/nanocode", rev = "8d86c09a019323949f81b40475ad41bff240b30e" }
+nanocode-psh = { git = "https://github.com/nanocodexyz/nanocode", rev = "8d86c09a019323949f81b40475ad41bff240b30e" }
+nanocode-psh-embedded = { git = "https://github.com/nanocodexyz/nanocode", rev = "8d86c09a019323949f81b40475ad41bff240b30e" }
+nanocode-sync = { git = "https://github.com/nanocodexyz/nanocode", rev = "8d86c09a019323949f81b40475ad41bff240b30e" }
+psh = { git = "https://github.com/nanocodexyz/nanocode", rev = "8d86c09a019323949f81b40475ad41bff240b30e" }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+
+[[bin]]
+name = "swarm"
+path = "src/main.rs"
