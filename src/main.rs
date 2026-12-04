@@ -156,6 +156,7 @@ impl Command {
         match self {
             Command::Run(args) => start_run(args),
             Command::Resume { run, prompt, limits, sandbox } => {
+                drive::seed_codex_login()?;
                 let mut meta = RunMeta::load(&run)?;
                 if limits.max_cost.is_some() {
                     meta.max_cost_usd = limits.max_cost;
@@ -199,6 +200,7 @@ impl Command {
 }
 
 fn start_run(args: RunArgs) -> Result<()> {
+    drive::seed_codex_login()?;
     let target = args.goal.join(" ");
     let goal = match &args.recipe {
         Some(name) => recipes::find(name)

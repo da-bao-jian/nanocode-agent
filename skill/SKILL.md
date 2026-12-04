@@ -89,8 +89,20 @@ last turn; use that after a stop or crash. With a prompt it gives the same run i
 - Codex: `OPENAI_API_KEY`, then `CODEX_ACCESS_TOKEN` (a ChatGPT access token, `at-...`), then
   `~/.nanocode/auth.json`, then the Codex CLI login.
 
+A ChatGPT plan login reaches an orb as the Amp secret `CODEX_AUTH_JSON`, the content of a
+`~/.codex/auth.json`. `swarm run` and `swarm resume` write it to `~/.codex/auth.json` when
+that file is missing or older, so `codex:astra` workers work there.
+
+That login refreshes about every 10 days, and a refresh replaces the token. So in an orb,
+when a run ends, compare `last_refresh` in `~/.codex/auth.json` with the one in
+`$CODEX_AUTH_JSON` (print only that field, never the file). If the file's is later, store
+the file back: manage_amp, topic `secrets`, operation `set`, scope `personal`, name
+`CODEX_AUTH_JSON`, `value_file` the path of `~/.codex/auth.json`. Without this the next orb
+starts with a used token and Codex workers fail with an auth error; the fix then is a new
+`codex login` on the user's computer and storing its file again.
+
 With no Codex login at all, `swarm run` moves the default `codex:astra` workers to
-`claude:opus` and says so. In an Amp orb only the tokens exist, as the user's Amp secrets. If a run fails with an auth
+`claude:opus` and says so. In an Amp orb only these secrets exist. If a run fails with an auth
 error there, tell the user which secret is missing. Never print token values.
 
 ## Rules

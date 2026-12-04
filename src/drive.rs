@@ -359,10 +359,56 @@ pub fn codex_login_available() -> bool {
     let nanocode_home = std::env::var_os("NANOCODE_HOME")
         .map(PathBuf::from)
         .unwrap_or_else(|| home.join(".nanocode"));
-    let codex_home = std::env::var_os("CODEX_HOME")
+    nanocode_home.join("auth.json").exists() || codex_home(&home).join("auth.json").exists()
+}
+
+fn codex_home(home: &Path) -> PathBuf {
+    std::env::var_os("CODEX_HOME")
         .map(PathBuf::from)
-        .unwrap_or_else(|| home.join(".codex"));
-    nanocode_home.join("auth.json").exists() || codex_home.join("auth.json").exists()
+        .unwrap_or_else(|| home.join(".codex"))
+}
+
+/// A Codex CLI login passed in as `CODEX_AUTH_JSON`, the content of a `~/.codex/auth.json`.
+/// This is how an Amp orb gets a ChatGPT-plan login: the variable is an Amp secret. Write it
+/// to the Codex home when no login file is there, or when the variable holds a later refresh
+/// than the file. A file this machine refreshed itself is newer and is kept.
+pub fn seed_codex_login() -> Result<()> {
+    let Ok(text) = std::env::var("CODEX_AUTH_JSON") else {
+        return Ok(());
+    };
+    if text.trim().is_empty() {
+        return Ok(());
+    }
+    // Never put the value in an error: it holds tokens.
+    let incoming: Value =
+        serde_json::from_str(&text).map_err(|_| "CODEX_AUTH_JSON is not valid JSON")?;
+    if incoming.get("tokens").is_none() {
+        return Err("CODEX_AUTH_JSON has no tokens; store the whole ~/.codex/auth.json".into());
+    }
+    let refreshed = |document: &Value| {
+        document.get("last_refresh").and_then(Value::as_str).unwrap_or_default().to_owned()
+    };
+    let directory = codex_home(&store::home_dir()?);
+    let path = directory.join("auth.json");
+    if let Ok(current) = std::fs::read_to_string(&path)
+        && let Ok(current) = serde_json::from_str::<Value>(&current)
+        && refreshed(&current) >= refreshed(&incoming)
+    {
+        return Ok(());
+    }
+    use std::os::unix::fs::OpenOptionsExt as _;
+    std::fs::create_dir_all(&directory)?;
+    let temporary = directory.join("auth.json.swarm-seed");
+    std::fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .mode(0o600)
+        .open(&temporary)?
+        .write_all(text.trim().as_bytes())?;
+    std::fs::rename(&temporary, &path)?;
+    eprintln!("note: wrote the Codex login from CODEX_AUTH_JSON to {}", path.display());
+    Ok(())
 }
 
 fn codex_client() -> Result<OpenAi> {
@@ -389,10 +435,7 @@ fn codex_client() -> Result<OpenAi> {
     }
     // Share the Codex CLI login. nanocode locks this file and rereads it before a
     // refresh, the same way two Codex CLI processes share it.
-    let codex_home = std::env::var_os("CODEX_HOME")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| home.join(".codex"));
-    let shared = codex_home.join("auth.json");
+    let shared = codex_home(&home).join("auth.json");
     if shared.exists() {
         return Ok(OpenAi::new(nanocode::codex::auth::load_chatgpt_auth(shared)?)?);
     }

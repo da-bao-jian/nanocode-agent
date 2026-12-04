@@ -79,11 +79,17 @@ The skill is `skill/SKILL.md`, and its helper is `skill/swarmctl.py`
 1. Make long-lived tokens. They never refresh, so orbs can share them without logging out
    your Mac or each other:
    - Claude: `claude setup-token` (valid for a year).
-   - ChatGPT (optional): a Codex access token (`at-...`). OpenAI offers these only to
-     ChatGPT Business and Enterprise workspaces. Without one, orb runs use Claude workers
-     (`claude:opus`) automatically.
-2. Store them as personal Amp secrets named `CLAUDE_CODE_OAUTH_TOKEN` and
-   `CODEX_ACCESS_TOKEN` (Settings -> Secrets & Env Vars).
+   - ChatGPT, Business or Enterprise: a Codex access token (`at-...`), stored as
+     `CODEX_ACCESS_TOKEN`.
+   - ChatGPT, Plus or Pro: there is no such token. Make a second login that only orbs use,
+     so your own stays signed in: `CODEX_HOME=/some/private/dir codex login`, then store
+     that directory's `auth.json` as the secret `CODEX_AUTH_JSON`. `swarm` writes it to
+     `~/.codex/auth.json` in the orb. It refreshes about every 10 days and each refresh
+     replaces the token, so the skill stores the refreshed file back after a run. Two orbs
+     that refresh at the same moment can still log each other out; log in again then.
+   - With neither, orb runs use Claude workers (`claude:opus`) automatically.
+2. Store them as personal Amp secrets (Settings -> Secrets & Env Vars):
+   `CLAUDE_CODE_OAUTH_TOKEN`, and `CODEX_ACCESS_TOKEN` or `CODEX_AUTH_JSON`.
 3. In each project that should run swarms, set the **Pre-setup Script** (Project Settings ->
    Orb) to:
    ```bash
