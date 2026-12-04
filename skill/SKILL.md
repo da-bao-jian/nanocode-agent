@@ -1,14 +1,16 @@
 ---
 name: swarm
-description: Start, watch, steer, stop, resume and review `swarm` runs (the nanocode swarm runner in ~/dev/nanocode-agent; Claude Fable coordinates, Codex Astra workers write the code, one git worktree and branch per run). Use when the user types /swarm or asks to start, check on, steer, stop, resume or review a swarm run.
+description: Start, watch, steer, stop, resume and review `swarm` runs (the nanocode swarm runner in ~/dev/nanocode-agent; Claude Fable coordinates, Codex Astra workers do the work, one git worktree and branch per run). A code run builds, refactors or optimizes. A document run fact-checks a text, reviews and revises writing, researches a question into a sourced report, or reviews a design document over several rounds. Use when the user types /swarm, asks to start, check on, steer, stop, resume or review a swarm run, or asks for a swarm to fact-check, audit, review, research or polish a document or a design.
 argument-hint: "[repo] <goal> [--max-minutes N] [--max-cost N] [swarm run flags] | status | steer <message> | stop | review | resume <run-id> [prompt]"
 ---
 
 # /swarm
 
 You ride the swarm for the user. You start the run, watch it, pass on their steering, and
-review the result. Inside the run, the coordinator (Fable) plans and commits, and the workers
-(Astra) write the code. Do not edit files in the run's worktree yourself while it runs.
+review the result. In a code run, the coordinator (Fable) plans and commits, and the workers
+(Astra) write the code. In a document run the roles turn around: the coordinator edits the
+text, and the workers research and review it. Do not edit files in the run's worktree
+yourself while it runs.
 
 `CTL` below means `python3 -I ~/.claude/skills/swarm/swarmctl.py`. Run `CTL --help` for usage
 and `swarm run --help` for run flags.
@@ -50,6 +52,39 @@ and `swarm run --help` for run flags.
    `tmux attach -t swarm-<run-id>` (in an orb, from the thread's Terminal tab), and leave
    with Ctrl-B then D.
 
+## Document runs (writing, research, design documents)
+
+A document run starts like any other run, with a document recipe or `--doc`. The workers
+review the text, one lens each (sources, numbers, argument, style, format), and write
+findings; the coordinator revises the text and has the revision checked again, for at most
+3 rounds. Every claim gets a row in a claim ledger, and it counts as checked only when a
+worker reopened its source and quoted the passage.
+
+| The user asks to | Start with |
+|---|---|
+| check the facts, figures, data or quotations of a text | `--recipe fact-check "<path>"` |
+| review, audit or polish an essay, post, report or doc | `--recipe writing-review "<path>"` |
+| research a question and write it up | `--recipe research "<question>"` |
+| review, audit or finalize a design or spec | `--recipe design-review "<path>"` |
+| anything else about a document | `--doc "<goal in their words>"` |
+
+- The text after the recipe may go on after the path. Add what the coordinator cannot find:
+  who reads the document, which parts are fixed (the owner's own wording, approved
+  sections), and which decisions belong to the owner. Name the repo's writing guide when
+  there is one (for example `web/skills/writing/SKILL.md` in chip-in); its rules then
+  override the defaults.
+- The document must be committed. A run starts from the last commit, so an uncommitted or
+  untracked document is not in its worktree. Check with `git status --short -- <path>`,
+  and ask the user whether to commit it first.
+- `fact-check`, `writing-review` and `research` turn web search on. `design-review` and
+  `--doc` do not; add `--web` when the document cites web pages.
+- The value of the review is that the workers are a different model family from the
+  coordinator. If the run starts with the note that workers run on `claude:opus`, tell the
+  user the review is less independent, and why (no Codex login).
+- The working files are in `~/.swarm/runs/<run-id>/review/`: `claims.md` (the ledger),
+  `decisions.md` (rejected findings and decisions left to the owner), and
+  `round-<n>/<lens>.md` (each worker's findings). They are not committed.
+
 ## While it runs
 
 - Relay events in one short line each: workers that start or finish, coordinator progress,
@@ -74,6 +109,22 @@ The Monitor prints `run ended`. Then do this:
 4. Report what changed, the before and after numbers you checked, the test results, the
    risks, and a merge recommendation. Give the merge commands. Do not merge, push or delete
    anything unless the user asks.
+
+### Reviewing a document run
+
+Do this instead of steps 3 and 4:
+
+1. Read `review/claims.md` and `review/decisions.md`, and the full diff of the document.
+2. Check the coordinator's work yourself. Reopen the source of every figure the run changed
+   and of at least five other claims marked supported, and compare the quoted passage. Run
+   the repo's checks for the document in the worktree.
+3. Report: what changed and why; the ledger counts by verdict; every claim still not
+   supported; the findings the coordinator rejected that you would accept; the decisions
+   left to the owner, each with its options; and the check results. Say which claims you
+   reopened yourself.
+4. In an Amp orb, publish `claims.md` and `decisions.md` as an artifact, because the review
+   folder goes away with the orb.
+5. Do not merge, publish or deploy the text. The owner reads the revision first.
 
 ## Resume
 

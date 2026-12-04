@@ -15,6 +15,17 @@ pub struct Worker {
     pub model: String,
 }
 
+/// What a run produces. It picks the coordinator's standing instructions.
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Kind {
+    /// Workers write code; the coordinator reviews, measures and commits.
+    #[default]
+    Code,
+    /// Workers research and review; the coordinator edits the document.
+    Document,
+}
+
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct RunMeta {
     pub id: String,
@@ -44,6 +55,9 @@ pub struct RunMeta {
     /// Wall-clock limit in minutes for one drive.
     #[serde(default)]
     pub max_minutes: Option<u64>,
+    /// Runs recorded before document runs existed are code runs.
+    #[serde(default)]
+    pub kind: Kind,
 }
 
 pub fn swarm_home() -> Result<PathBuf> {

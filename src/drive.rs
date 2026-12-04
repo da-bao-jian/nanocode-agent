@@ -278,7 +278,7 @@ async fn spawn_coordinator(
     runtime: &Nanocode,
     meta: &RunMeta,
 ) -> Result<(nanocode::Agent, nanocode::agent::AgentEvents)> {
-    let instructions = coordinator::instructions(meta);
+    let instructions = coordinator::instructions(meta, &meta.dir()?);
     let thinking = parse_thinking(&meta.thinking)?;
     let (harness, model) = meta
         .coordinator

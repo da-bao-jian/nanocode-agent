@@ -17,7 +17,7 @@ use clap::{Parser, Subcommand};
 use nanocode::{ClaudeModel, Model};
 
 use crate::drive::Start;
-use crate::store::{RunMeta, Worker};
+use crate::store::{Kind, RunMeta, Worker};
 
 pub type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
 
@@ -28,6 +28,7 @@ pub type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + S
     after_help = "Examples:\n  \
 swarm run --repo ~/dev/app \"Make the order matcher 10x faster\"\n  \
 swarm run --repo ~/dev/app --recipe dst \"the settlement engine in src/settle\"\n  \
+swarm run --repo ~/dev/site --recipe fact-check \"content/essay.md\"\n  \
 swarm resume 20261130-0142-make-the-order-matcher \"Also cover the cancel path\"\n  \
 swarm runs"
 )]
@@ -96,6 +97,10 @@ struct RunArgs {
     /// Turn on web search
     #[arg(long)]
     web: bool,
+    /// A document run: workers research and review, the coordinator edits the text.
+    /// The document recipes turn this on themselves
+    #[arg(long)]
+    doc: bool,
     #[command(flatten)]
     limits: LimitArgs,
     #[command(flatten)]
@@ -179,10 +184,18 @@ impl Command {
             }
             Command::Runs => list_runs(),
             Command::Recipes => {
-                for recipe in recipes::RECIPES {
-                    println!("{:<15} {}", recipe.name, recipe.summary);
+                for (kind, title) in [
+                    (Kind::Code, "Code (workers write code)"),
+                    (Kind::Document, "Documents (workers research and review)"),
+                ] {
+                    println!("{title}");
+                    for recipe in recipes::RECIPES.iter().filter(|recipe| recipe.kind == kind) {
+                        println!("  {:<15} {}", recipe.name, recipe.summary);
+                    }
+                    println!();
                 }
-                println!("\nUse: swarm run --recipe <name> \"<target>\"");
+                println!("Use: swarm run --recipe <name> \"<target>\"");
+                println!("A document goal in your own words: swarm run --doc \"<goal>\"");
                 Ok(())
             }
             Command::Drive { run, mode, prompt } => {
@@ -202,12 +215,23 @@ impl Command {
 fn start_run(args: RunArgs) -> Result<()> {
     drive::seed_codex_login()?;
     let target = args.goal.join(" ");
-    let goal = match &args.recipe {
-        Some(name) => recipes::find(name)
-            .ok_or_else(|| format!("unknown recipe {name}; see `swarm recipes`"))?
-            .render(&target),
-        None => target,
+    let recipe = match &args.recipe {
+        Some(name) => Some(
+            recipes::find(name)
+                .ok_or_else(|| format!("unknown recipe {name}; see `swarm recipes`"))?,
+        ),
+        None => None,
     };
+    let goal = recipe.map_or_else(|| target.clone(), |recipe| recipe.render(&target));
+    let kind = match recipe {
+        Some(recipe) if recipe.kind == Kind::Document => Kind::Document,
+        _ if args.doc => Kind::Document,
+        _ => Kind::Code,
+    };
+    let web = args.web || recipe.is_some_and(|recipe| recipe.web);
+    if web && !args.web {
+        eprintln!("note: this recipe opens cited sources, so web search is on");
+    }
     let coordinator = normalize(&args.coordinator)?;
     let mut specs = args.workers;
     if !drive::codex_login_available() {
@@ -258,7 +282,7 @@ fn start_run(args: RunArgs) -> Result<()> {
         workers,
         max_subagents: args.max.max(1),
         thinking: args.thinking,
-        web: args.web,
+        web,
         // Seatbelt is macOS only. Elsewhere (for example an Amp orb, which is already a
         // disposable machine) the run goes without it.
         sandbox: !args.sandbox.no_sandbox && cfg!(target_os = "macos"),
@@ -269,6 +293,7 @@ fn start_run(args: RunArgs) -> Result<()> {
         status: "new".into(),
         max_cost_usd: args.limits.max_cost,
         max_minutes: args.limits.max_minutes,
+        kind,
     };
     meta.save()?;
     launch(&meta, "goal", None, &args.sandbox.deny_read)

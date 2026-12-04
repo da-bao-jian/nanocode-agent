@@ -40,6 +40,13 @@ swarm run --repo ~/dev/app "Make the order matcher in src/matcher.rs 10x faster"
 swarm run --repo ~/dev/app --recipe dst "the settlement engine in src/settle"
 swarm run --repo ~/dev/app --recipe difftest "our parser against the reference in vendor/ref"
 
+# Documents: workers review and research, the coordinator edits the text
+swarm run --repo ~/dev/site --recipe fact-check "content/essay.md"
+swarm run --repo ~/dev/site --recipe writing-review "content/essay.md. Follow docs/style.md"
+swarm run --repo ~/dev/app --recipe design-review "docs/design/pool.md"
+swarm run --repo ~/dev/notes --recipe research "How do GPU rental marketplaces price idle capacity?"
+swarm run --repo ~/dev/site --doc "Tighten docs/faq.md to half its length without losing a fact"
+
 # Leave it for the night, with guard rails
 swarm run --repo ~/dev/app --max-cost 40 --max-minutes 480 "Differentially test X against Y and close all gaps"
 
@@ -130,6 +137,7 @@ plan limits) still apply.
 | `--base` | `HEAD` | Branch point of the run's worktree |
 | `--in-place` | off | Work in the current checkout instead of a worktree |
 | `--web` | off | Turn on web search |
+| `--doc` | off | A document run: workers research and review, the coordinator edits the text. The document recipes turn it on, and `fact-check`, `writing-review` and `research` also turn on `--web` |
 | `--max-cost` | none | USD limit per drive. At the limit the coordinator is told to wrap up; at 1.25× the run stops (resumable) |
 | `--max-minutes` | none | Time limit per drive, same rules as `--max-cost` |
 | `--allow-write` | | Extra folder the sandbox may write (repeatable) |
@@ -163,8 +171,8 @@ is saved as `~/.swarm/runs/<id>/sandbox.sb`.
 |---|---|
 | `src/main.rs` | CLI; also serves as `psh`, the shell of every agent command |
 | `src/drive.rs` | Runtime, coordinator, live tree view, steering, report |
-| `src/coordinator.rs` | The coordinator's standing instructions |
-| `src/recipes.rs` | Goal templates from the article |
+| `src/coordinator.rs` | The coordinator's standing instructions, for code runs and for document runs |
+| `src/recipes.rs` | Goal templates: the article's code recipes, and document recipes |
 | `src/sandbox.rs` | Seatbelt profile and re-exec |
 | `src/git.rs` | Worktree and branch per run |
 | `src/store.rs` | Run records |
