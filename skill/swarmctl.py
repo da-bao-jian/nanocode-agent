@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run `swarm` inside tmux so Claude Code can start, watch, steer and stop it.
+"""Run `swarm` inside tmux so an agent (Claude Code or Amp) can start, watch, steer and stop it.
 
   swarmctl.py start run --repo ~/dev/app --max-minutes 120 "goal"
   swarmctl.py start resume <run-id> ["next goal"]

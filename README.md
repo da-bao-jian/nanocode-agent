@@ -71,6 +71,34 @@ The skill is `skill/SKILL.md`, and its helper is `skill/swarmctl.py`
 (`start`, `watch`, `send`, `stop`, `list`). Run `./install.sh` after a change to copy them to
 `~/.claude/skills/swarm/`.
 
+### In Amp orbs (cloud, from any device)
+
+`swarm` also runs on Linux, so it can live in [Amp orbs](https://ampcode.com/docs/orbs): start
+`/swarm` from a thread on your laptop or phone, and the run keeps going in the cloud.
+
+1. Make long-lived tokens. They never refresh, so orbs can share them without logging out
+   your Mac or each other:
+   - Claude: `claude setup-token` (valid for a year).
+   - ChatGPT: a ChatGPT access token (`at-...`), the kind `codex login --with-access-token`
+     reads.
+2. Store them as personal Amp secrets named `CLAUDE_CODE_OAUTH_TOKEN` and
+   `CODEX_ACCESS_TOKEN` (Settings -> Secrets & Env Vars).
+3. In each project that should run swarms, set the **Pre-setup Script** (Project Settings ->
+   Orb) to:
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/da-bao-jian/nanocode-agent/amp-orb/orb/setup.sh | sh
+   ```
+   It installs tmux, Rust, `swarm` and the skill. Amp snapshots the orb, so the build runs once.
+4. In a thread in that project: `/swarm make the test suite run under 30s --max-minutes 90`.
+
+Notes:
+
+- There is no Seatbelt on Linux; the orb itself is the sandbox.
+- An orb pauses 5 minutes after the agent stops working, which would kill the run. The skill
+  tells the agent to keep watching until the run ends, so keep the thread's turn going.
+- Orb time is billed while the run goes; model use comes from your Claude and ChatGPT plans.
+- Push the `swarm/<run-id>` branch to keep the result; orbs are deleted after 7 idle days.
+
 ### Limits on a Claude or ChatGPT plan
 
 On a plan you are not billed per token, so `--max-cost` is a usage meter: the dollars the run

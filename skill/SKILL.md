@@ -36,11 +36,19 @@ and `swarm run --help` for run flags.
    python3 -I ~/.claude/skills/swarm/swarmctl.py start run --repo <repo> --max-minutes 120 "$GOAL"
    ```
    It prints the run ID, branch, worktree, limits and tmux session `swarm-<run-id>`.
-6. Start a Monitor on `CTL watch <run-id>` with `timeout_ms` 1800000 and description
-   `swarm <run-id>`. If the Monitor expires while the run still goes, start it again. It
-   continues from the end of the log.
+6. Watch it with `CTL watch <run-id>`. It prints one line per notable event and exits with
+   `run ended` when the run stops. It continues from the end of the log if restarted.
+   - **Claude Code:** start a Monitor on it with `timeout_ms` 1800000 and description
+     `swarm <run-id>`. If the Monitor expires while the run still goes, start it again.
+   - **Amp:** start it as a background shell command, then keep checking its new output
+     with the shell status tool (waits of up to 60 s) until it prints `run ended`. If the
+     watch process ends early, start it again.
+   - **In an Amp orb** (`$AMP_CURRENT_THREAD_ID` is set and the OS is Linux), do not end
+     your turn while the run goes. An orb pauses 5 minutes after the agent stops working,
+     and a pause kills the run. Keep watching until `run ended`, relaying events as you go.
 7. Tell the user the run ID, branch and limits. Tell them they can watch live with
-   `tmux attach -t swarm-<run-id>`, and leave with Ctrl-B then D.
+   `tmux attach -t swarm-<run-id>` (in an orb, from the thread's Terminal tab), and leave
+   with Ctrl-B then D.
 
 ## While it runs
 
@@ -72,9 +80,24 @@ The Monitor prints `run ended`. Then do this:
 `CTL start resume <run-id> ["<next goal>"]`, then watch again. With no prompt it rejoins the
 last turn; use that after a stop or crash. With a prompt it gives the same run its next goal.
 
+## Logins
+
+`swarm` takes long-lived tokens first, then the machine's CLI logins:
+
+- Claude: `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`), then the Claude Code login,
+  then `ANTHROPIC_API_KEY`.
+- Codex: `OPENAI_API_KEY`, then `CODEX_ACCESS_TOKEN` (a ChatGPT access token, `at-...`), then
+  `~/.nanocode/auth.json`, then the Codex CLI login.
+
+In an Amp orb only the tokens exist, as the user's Amp secrets. If a run fails with an auth
+error there, tell the user which secret is missing. Never print token values.
+
 ## Rules
 
-- Never add `--no-sandbox` unless the user asks.
+- Never add `--no-sandbox` unless the user asks. On Linux there is no Seatbelt sandbox; the
+  run says so and the machine (an orb) is the boundary.
+- In an orb, the run's worktree lives inside the orb. Push its branch when the user wants
+  to keep the result, because a deleted orb keeps only the main checkout's Git changes.
 - Never put secrets in a goal or steer message.
 - In repos that handle real money or other high-risk code, keep tests and CI. Do not follow
   the article's "delete tests" advice.

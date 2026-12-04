@@ -305,7 +305,37 @@ async fn spawn_coordinator(
     })
 }
 
+/// A long-lived Claude subscription token from `claude setup-token`. It never refreshes, so
+/// many machines (for example Amp orbs) can share it without logging each other out.
+struct SetupToken(String);
+
+impl nanocode::claude::ClaudeTokenSource for SetupToken {
+    fn refresh(
+        &self,
+    ) -> nanocode::claude::ClaudeAuthFuture<
+        '_,
+        std::result::Result<nanocode::claude::ClaudeAccessToken, nanocode::claude::ClaudeAuthUnavailable>,
+    > {
+        // The token itself lasts a year; Anthropic rejects it once it expires.
+        let expires = std::time::SystemTime::now() + std::time::Duration::from_secs(365 * 24 * 3600);
+        let token = nanocode::claude::ClaudeAccessToken::new(&self.0, expires);
+        Box::pin(async move { token })
+    }
+}
+
 fn claude_client() -> Result<ClaudeClient> {
+    if let Ok(token) = std::env::var("CLAUDE_CODE_OAUTH_TOKEN")
+        && !token.trim().is_empty()
+    {
+        let auth = nanocode::claude::RefreshingClaudeAuth::new(
+            std::sync::Arc::new(SetupToken(token.trim().to_owned())),
+            std::time::Duration::from_secs(300),
+        );
+        return Ok(ClaudeClient::subscription(
+            ClaudeClient::http_client(),
+            std::sync::Arc::new(auth),
+        ));
+    }
     // The nanocode Claude login first, then the Claude Code login, then an API key.
     Ok(match std::env::var("ANTHROPIC_API_KEY") {
         Ok(key) if !key.is_empty() => ClaudeClient::subscription_or_key(&key)?,
@@ -318,6 +348,15 @@ fn codex_client() -> Result<OpenAi> {
         && !key.is_empty()
     {
         return Ok(OpenAi::new(key)?);
+    }
+    // A ChatGPT personal access token (`at-...`). It never refreshes, so it is safe to
+    // share across machines such as Amp orbs.
+    if let Ok(token) = std::env::var("CODEX_ACCESS_TOKEN")
+        && !token.trim().is_empty()
+    {
+        return Ok(OpenAi::new(nanocode::codex::auth::chatgpt_access_token(
+            token.trim().to_owned(),
+        )?)?);
     }
     let home = store::home_dir()?;
     let nanocode_home = std::env::var_os("NANOCODE_HOME")

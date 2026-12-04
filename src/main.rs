@@ -244,7 +244,9 @@ fn start_run(args: RunArgs) -> Result<()> {
         max_subagents: args.max.max(1),
         thinking: args.thinking,
         web: args.web,
-        sandbox: !args.sandbox.no_sandbox,
+        // Seatbelt is macOS only. Elsewhere (for example an Amp orb, which is already a
+        // disposable machine) the run goes without it.
+        sandbox: !args.sandbox.no_sandbox && cfg!(target_os = "macos"),
         allow_write: args.sandbox.allow_write,
         session_id: None,
         last_request: None,
@@ -295,8 +297,10 @@ fn launch(meta: &RunMeta, mode: &str, prompt: Option<String>, deny_read: &[PathB
         sandbox::exec_sandboxed(&profile, &args)?;
         unreachable!();
     }
-    if !meta.sandbox {
+    if !meta.sandbox && cfg!(target_os = "macos") {
         eprintln!("warning: running without the sandbox; workers have your full permissions");
+    } else if !meta.sandbox {
+        eprintln!("note: no Seatbelt sandbox on this OS; the machine itself is the boundary");
     }
     Cli::parse_from(std::iter::once("swarm".to_owned()).chain(args))
         .command
