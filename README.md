@@ -79,8 +79,9 @@ The skill is `skill/SKILL.md`, and its helper is `skill/swarmctl.py`
 1. Make long-lived tokens. They never refresh, so orbs can share them without logging out
    your Mac or each other:
    - Claude: `claude setup-token` (valid for a year).
-   - ChatGPT: a ChatGPT access token (`at-...`), the kind `codex login --with-access-token`
-     reads.
+   - ChatGPT (optional): a Codex access token (`at-...`). OpenAI offers these only to
+     ChatGPT Business and Enterprise workspaces. Without one, orb runs use Claude workers
+     (`claude:opus`) automatically.
 2. Store them as personal Amp secrets named `CLAUDE_CODE_OAUTH_TOKEN` and
    `CODEX_ACCESS_TOKEN` (Settings -> Secrets & Env Vars).
 3. In each project that should run swarms, set the **Pre-setup Script** (Project Settings ->

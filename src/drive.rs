@@ -38,9 +38,13 @@ pub async fn drive(mut meta: RunMeta, start: Start) -> Result<()> {
         .web_search(meta.web)
         .image_generation(false)
         .build()?;
-    let runtime = Nanocode::builder()
-        .claude(claude_client()?)
-        .openai(codex_client()?)
+    let mut builder = Nanocode::builder().claude(claude_client()?);
+    // Without a Codex login (for example an orb on a ChatGPT plan with no access token),
+    // the run uses Claude only; start_run already moved the workers to Claude.
+    if codex_login_available() {
+        builder = builder.openai(codex_client()?);
+    }
+    let runtime = builder
         .tools(tools)
         .without_cua()
         .workspace(&meta.worktree)
@@ -341,6 +345,24 @@ fn claude_client() -> Result<ClaudeClient> {
         Ok(key) if !key.is_empty() => ClaudeClient::subscription_or_key(&key)?,
         _ => ClaudeClient::default(),
     })
+}
+
+/// Whether any Codex login exists: an API key, an access token, or a login file.
+pub fn codex_login_available() -> bool {
+    let set = |name: &str| std::env::var(name).is_ok_and(|value| !value.trim().is_empty());
+    if set("OPENAI_API_KEY") || set("CODEX_ACCESS_TOKEN") {
+        return true;
+    }
+    let Ok(home) = store::home_dir() else {
+        return false;
+    };
+    let nanocode_home = std::env::var_os("NANOCODE_HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home.join(".nanocode"));
+    let codex_home = std::env::var_os("CODEX_HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home.join(".codex"));
+    nanocode_home.join("auth.json").exists() || codex_home.join("auth.json").exists()
 }
 
 fn codex_client() -> Result<OpenAi> {

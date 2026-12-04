@@ -207,8 +207,21 @@ fn start_run(args: RunArgs) -> Result<()> {
         None => target,
     };
     let coordinator = normalize(&args.coordinator)?;
-    let workers = args
-        .workers
+    let mut specs = args.workers;
+    if !drive::codex_login_available() {
+        // No Codex login here (for example an orb on a ChatGPT plan without access
+        // tokens): fall back to Claude workers instead of failing.
+        if specs == ["codex:astra"] {
+            eprintln!("note: no Codex login; workers run on claude:opus instead of codex:astra");
+            specs = vec!["claude:opus".to_owned()];
+        }
+        if coordinator.harness == "codex" || specs.iter().any(|spec| spec.starts_with("codex:")) {
+            return Err("no Codex login: set CODEX_ACCESS_TOKEN or OPENAI_API_KEY, run \
+                `codex login`, or use claude:* models"
+                .into());
+        }
+    }
+    let workers = specs
         .iter()
         .map(|spec| normalize(spec))
         .collect::<Result<Vec<_>>>()?;

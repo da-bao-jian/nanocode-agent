@@ -89,7 +89,8 @@ last turn; use that after a stop or crash. With a prompt it gives the same run i
 - Codex: `OPENAI_API_KEY`, then `CODEX_ACCESS_TOKEN` (a ChatGPT access token, `at-...`), then
   `~/.nanocode/auth.json`, then the Codex CLI login.
 
-In an Amp orb only the tokens exist, as the user's Amp secrets. If a run fails with an auth
+With no Codex login at all, `swarm run` moves the default `codex:astra` workers to
+`claude:opus` and says so. In an Amp orb only the tokens exist, as the user's Amp secrets. If a run fails with an auth
 error there, tell the user which secret is missing. Never print token values.
 
 ## Rules
