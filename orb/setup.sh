@@ -30,33 +30,30 @@ fi
 commit=$(git -C "$DIR" rev-parse HEAD)
 marker="$HOME/.cargo/bin/.swarm-commit"
 
-# Already installed for this commit (warm snapshot): only refresh the skill files.
+# Install the prebuilt binary for this commit, or compile it without optimizations when there
+# is none. A warm snapshot that already has this commit only refreshes the skill files.
 if [ -x "$HOME/.cargo/bin/swarm" ] && [ "$(cat "$marker" 2>/dev/null)" = "$commit" ]; then
     SWARM_BIN="$HOME/.cargo/bin/swarm" "$DIR/install.sh"
-    exit 0
-fi
-
-bin=""
-if [ "$(uname -m)" = x86_64 ] && command -v xz >/dev/null 2>&1; then
+else
     tmp=$(mktemp -d)
     url="$REPO/releases/download/orb/swarm-$commit-x86_64-unknown-linux-gnu.xz"
-    if curl -fsSL --retry 2 --max-time 120 "$url" | xz -dc > "$tmp/swarm" 2>/dev/null \
+    if [ "$(uname -m)" = x86_64 ] && command -v xz >/dev/null 2>&1 \
+        && curl -fsSL --retry 2 --max-time 120 "$url" | xz -dc > "$tmp/swarm" 2>/dev/null \
         && chmod +x "$tmp/swarm" && "$tmp/swarm" --help >/dev/null 2>&1; then
-        bin="$tmp/swarm"
         echo "swarm: downloaded prebuilt binary for $commit"
+        SWARM_BIN="$tmp/swarm" "$DIR/install.sh"
     else
         echo "swarm: no prebuilt binary for $commit; compiling (debug)"
-        rm -rf "$tmp"
+        if ! command -v cargo >/dev/null 2>&1; then
+            curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal
+        fi
+        # No debug info: it would make the binary ~900 MB and slow the build.
+        CARGO_PROFILE_DEV_DEBUG=0 SWARM_DEBUG=1 "$DIR/install.sh"
     fi
-fi
-
-if [ -n "$bin" ]; then
-    SWARM_BIN="$bin" "$DIR/install.sh"
     rm -rf "$tmp"
-else
-    if ! command -v cargo >/dev/null 2>&1; then
-        curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal
-    fi
-    SWARM_DEBUG=1 "$DIR/install.sh"
+    echo "$commit" > "$marker"
 fi
-echo "$commit" > "$marker"
+# Without rustup nothing adds ~/.cargo/bin to shell profiles, so also link swarm into a
+# directory that is always on PATH.
+if [ "$(id -u)" = 0 ]; then SUDO=; else SUDO=sudo; fi
+$SUDO ln -sf "$HOME/.cargo/bin/swarm" /usr/local/bin/swarm 2>/dev/null || true
