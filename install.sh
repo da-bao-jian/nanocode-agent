@@ -4,8 +4,12 @@
 set -eu
 cd "$(dirname "$0")"
 
+# SWARM_BIN=<path> installs that prebuilt binary instead of compiling; SWARM_DEBUG=1 compiles
+# without optimizations (about 3x faster to build). orb/setup.sh uses both.
+needs="git python3 tmux"
+[ -n "${SWARM_BIN:-}" ] || needs="cargo $needs"
 missing=""
-for tool in cargo git python3 tmux; do
+for tool in $needs; do
     command -v "$tool" >/dev/null 2>&1 || missing="$missing $tool"
 done
 if [ -n "$missing" ]; then
@@ -15,7 +19,12 @@ if [ -n "$missing" ]; then
 fi
 [ "$(uname)" = Darwin ] || echo "note: no Seatbelt sandbox on $(uname); runs use the machine itself as the boundary"
 
-cargo install --path . --locked
+if [ -n "${SWARM_BIN:-}" ]; then
+    mkdir -p "$HOME/.cargo/bin"
+    [ "$SWARM_BIN" -ef "$HOME/.cargo/bin/swarm" ] || install -m 755 "$SWARM_BIN" "$HOME/.cargo/bin/swarm"
+else
+    cargo install --path . --locked ${SWARM_DEBUG:+--debug}
+fi
 mkdir -p "$HOME/.claude/skills/swarm"
 cp skill/SKILL.md skill/swarmctl.py "$HOME/.claude/skills/swarm/"
 chmod +x "$HOME/.claude/skills/swarm/swarmctl.py"

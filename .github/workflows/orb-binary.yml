@@ -1,0 +1,43 @@
+# Builds swarm for Amp orbs (x86_64 Linux) on every push to amp-orb and attaches it to the
+# "orb" release as swarm-<commit>-x86_64-unknown-linux-gnu.xz. orb/setup.sh downloads the
+# binary for the commit it checked out instead of compiling it, which takes ~8 minutes.
+name: orb binary
+
+on:
+  push:
+    branches: [amp-orb]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: orb-binary-${{ github.sha }}
+
+jobs:
+  build:
+    # Ubuntu 22.04 links against glibc 2.35, so the binary runs on Debian 12 and newer.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release --locked
+      - name: Package
+        run: |
+          strip target/release/swarm
+          target/release/swarm --help >/dev/null
+          xz -T0 -c target/release/swarm > "swarm-$GITHUB_SHA-x86_64-unknown-linux-gnu.xz"
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view orb >/dev/null 2>&1 || gh release create orb --prerelease \
+            --target "$GITHUB_SHA" --title "swarm for Amp orbs" \
+            --notes "Prebuilt swarm binaries for orb/setup.sh, one per amp-orb commit. Older ones are pruned."
+          gh release upload orb "swarm-$GITHUB_SHA-x86_64-unknown-linux-gnu.xz" --clobber
+          # Keep the 10 newest binaries.
+          gh release view orb --json assets \
+            --jq '.assets | sort_by(.createdAt) | reverse | .[10:] | .[].name' \
+            | xargs -r -n1 gh release delete-asset orb -y
