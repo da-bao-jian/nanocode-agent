@@ -1,6 +1,6 @@
 ---
 name: nanoclimb
-description: "Runs nanoclimb, a paid unattended loop that rewrites one or a few files again and again to push one numeric score as far as it will go, under a dollar cap the user approves first. Use when the user names nanoclimb, or asks for a long autonomous climb on a score a script can print, such as \"keep lowering the cycle count overnight\" or \"spend up to $20 getting this benchmark as high as you can\". Not for ordinary requests to make something faster, smaller, cheaper or better, to fix a slow query or test, or to reach a stated target: do those directly. Not for work across many files: use swarm."
+description: "Proposes and runs nanoclimb, an unattended loop that rewrites one to three files many times to push one score, for real optimization problems: a script can score every attempt cheaply and reject wrong ones, nobody knows the best answer, and many different designs are worth trying. Examples: a solver's search effort, a scheduler, a packing or routing heuristic, a compression format, a trading rule against a backtest. Load it before the first edit whenever a request to improve, tune, shrink or optimize is about such a problem, however it is worded; no budget or 'overnight' is needed. Loading it is free, and a run starts only after the user approves a proposal. Not for work with a cause to find and fix (a slow query, page, endpoint, build or test suite), a target one ordinary change reaches, refactors, bugs, or anything scored by taste, paid calls, GPUs or production, even when the user offers hours or money. Use swarm for work across many files."
 argument-hint: "<goal> [--budget-usd N] | show <run-id> | stop <run-id>"
 ---
 
@@ -12,15 +12,18 @@ nanoclimb starts a coding session on a copy of the folder. The session edits the
 
 ## Check that it fits
 
-All of these must hold. If one does not, say which in one sentence, then do the task directly, or offer `/swarm` when it spans many files.
+Judge the problem, not the wording. "Overnight" or a budget does not make a bug hunt fit, and a plain "improve the solver" can fit. Look at the code first. All of these must hold:
 
-- One number says how good the result is, and a command prints it. A wrong solution must make that command fail, or the run will find the shortcut.
-- The work is in one to about three files.
-- The best possible result is unknown, and more attempts are likely to help: schedulers, solvers, heuristics, packing, compression, kernels, trading or game strategies.
-- A scoring is cheap: seconds to a few minutes, no paid API calls, nothing that touches production.
-- An ordinary attempt was already made, or the user asked for the long climb.
+- **One number, scored by a script.** It is exact or steady, and one scoring takes seconds to a few minutes, with no paid calls, GPUs or production systems.
+- **Wrong answers fail.** The script can check that a result is correct, or the run will find the shortcut. For rules fitted to data, keep part of the data outside `--repo`, and check the winner on it before you accept it.
+- **The best answer is unknown.** You cannot work it out, prove a limit that is already reached, or find it by trying every setting.
+- **Many different designs are plausible,** in one to about three files, so a tenth attempt could still beat the ninth.
 
-When the user asked for something ordinary and you think a climb would help later, finish the ordinary work first and mention nanoclimb in one sentence.
+For example, an exact auction solver that counts the search nodes it explores, with a check that replays each result, fits. So does a rule that picks which positions to hold, scored on recorded prices. A slow page or query does not: it has a cause, and finding it ends the work. Neither does one constant to tune: a loop over its values finds the best one.
+
+**If one does not hold,** do the task directly, or offer `/swarm` when it spans many files. Mention nanoclimb only when the user asked for it by name or for a long run; then say in one sentence which point fails.
+
+**If all hold,** make one ordinary attempt first, unless someone already did or the user asked for the run itself. It is often most of the gain, and the run starts from it. Stop after that one attempt; repeating it yourself is the run, without its limits. If it reaches the user's target or a limit you can prove, you are done. Otherwise report it and propose a run for the rest.
 
 ## 1. Propose (free)
 

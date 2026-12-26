@@ -149,11 +149,18 @@ plan limits) still apply.
 [nanoclimb](https://github.com/paradigmxyz/nanoclimb) pushes one number as far as it will go. It
 improves one or a few files against a script that prints a score, and when progress stalls it
 starts a new session that sees only the best files so far. Use it for problems with no known
-best answer (schedulers, solvers, packing, strategies). Use `swarm` for work across many files,
-and neither for an ordinary "make this faster".
+best answer (schedulers, solvers, packing, strategies). Use `swarm` for work across many files.
+
+An agent loads the skill when the problem fits, however the request is worded: a script scores
+each attempt cheaply and rejects wrong answers, nobody knows the best answer, and many designs are
+worth trying. It makes one ordinary attempt, then proposes a run for the rest. It does not load for
+work with a cause to find, such as a slow page or query, or for a target one change reaches.
 
 ```text
-/nanoclimb keep lowering the cycle count in schedule.py, eval.py prints it, up to $10
+improve the auction solver so it clears bigger rounds within maxSearchNodes      proposes a run
+optimize pack.py as much as you can                                              proposes a run
+the /v1/models endpoint is slow, speed it up                                     ordinary work
+/nanoclimb keep lowering the cycle count in schedule.py, up to $10               asks for a run directly
 ```
 
 The skill (`nanoclimb/SKILL.md`) runs `nanoclimb/climbctl.py`, not nanoclimb itself:
