@@ -103,6 +103,7 @@ def plan(args: argparse.Namespace) -> None:
                "--leg-usd", str(min(args.budget_usd, LEG_USD))]
     for keep in args.keep:
         command += ["--keep", keep]
+    say("scoring the current files 4 times; this takes 4 times as long as one scoring")
     done = subprocess.run([*command, "--", args.goal], capture_output=True, text=True)
     if done.returncode != 0:
         shutil.rmtree(path)
@@ -126,6 +127,7 @@ score:      {args.eval}   ({goes} is better)
 now:        {amount(run['baseline'], run)}; {seconds(checks)} s per scoring
 may change: {', '.join(args.keep)}   (in copies; {repo} is not touched)
 limits:     ${args.budget_usd:g}, {args.max_minutes} minutes, {args.workers} worker(s) on {args.model}
+            the dollar cap can be passed by one model call per worker
 billing:    {billing()}
 copied:     {size / 1e6:.1f} MB for every scoring, including ignored files""")
     if max(scores) != min(scores):

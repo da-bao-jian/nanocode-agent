@@ -24,12 +24,13 @@ When the user asked for something ordinary and you think a climb would help late
 
 ## 1. Propose (free)
 
-Write the score command yourself if there is none. It checks correctness first, exits non-zero on a wrong result, and ends with `SCORE: <number>`. Commit it before you plan. Prefer a count, such as instructions, bytes or cycles, over wall-clock time, because nanoclimb keeps every lucky timing as progress.
+Write the score command yourself if there is none. It checks correctness first, exits non-zero on a wrong result, and ends with `SCORE: <number>`. Prefer a count, such as instructions, bytes or cycles, over wall-clock time, because nanoclimb keeps every lucky timing as progress.
 
 ```bash
 CTL plan --repo <folder> --keep <file> --eval "<score command>" --min --unit <unit> --budget-usd 10 --max-minutes 120 "<goal>"
 ```
 
+- `plan` scores the current files four times to detect noise, so run it in the background when a scoring is slow.
 - `--repo` is the smallest folder in which the score command works. All of it, ignored files included, is copied for every scoring.
 - `--min` when lower is better, `--max` when higher is.
 - Start at $10 with one worker unless the user named an amount. A single session makes most of its progress in its first $15 to $20. More workers spend the same cap faster.
@@ -60,7 +61,7 @@ nanoclimb does not know when the best possible score is reached. It keeps spendi
 
 ## Limits to know
 
-- The cap can be passed by the model calls in flight when it is reached, one per worker.
+- nanoclimb checks the cap after each model call, so a run can pass it by one call per worker. In a test, a $0.50 cap with two workers ended at $0.68.
 - After a stopped run, the spend is a minimum: it misses what the open session spent since its last scoring.
 - Workers run on Claude models only, with `CLAUDE_CODE_OAUTH_TOKEN` or, without it, `ANTHROPIC_API_KEY`, which costs real money. Each worker can use the shell and the network with your permissions, as in a swarm.
 - If the output says `Claude authentication unavailable` or shows a usage limit, stop the run and tell the user.
