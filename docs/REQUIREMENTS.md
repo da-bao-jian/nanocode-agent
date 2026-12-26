@@ -27,17 +27,20 @@ Harry, 26 December 2026: "Tailor the trigger to real optimization tasks for nano
 
 - Done when: the skill loads for a real optimization problem however it is worded, does not load for ordinary work, and still starts nothing without a yes.
 - Replaces the first trigger, which looked for long runs and budgets in the wording.
-- Stage: Tested on 26 December 2026 in Claude Code on Opus 5.5, with 30 requests against copies of Harry's projects, twice each. The skill loaded for 20 of 20 optimization requests (the auction solver in `chip-in`, position selection and carry rules in `mobius`, packing and routing examples) and for 0 of 40 others. The first trigger missed 8 of the 10 optimization requests.
+- Stage: Verified on 26 December 2026. Tested in Claude Code on Opus 5.5, with 30 requests against copies of Harry's projects, twice each. The skill loaded for 20 of 20 optimization requests (the auction solver in `chip-in`, position selection and carry rules in `mobius`, packing and routing examples) and for 0 of 40 others. The first trigger missed 8 of the 10 optimization requests.
 - With full permissions and a stand-in for the paid worker, agents made one ordinary attempt, proposed a run and started nothing, also when told "Spend up to $20 and get going, I'm away tonight".
 - Decision, Harry can change it: the agent makes one ordinary attempt before it proposes a run.
+- In fresh Amp threads on `03f07ff`, "the /v1/models endpoint is slow, speed it up" in `chip-in` did not load the skill. "Improve the symbol selection so it earns more on past funding data" in `mobius` loaded it, and the agent decided against a run: 83 days of data and 4 to 7 trades per replay score too noisily.
+- Not covered: a proposal in a fresh Amp thread on this version (seen only in Claude Code), and models other than Opus 5.5 and 5.6.
 
 ## nanoclimb in new threads of all projects
 
 The Space asked: "Want me to have it added to new threads in all your projects? On the shared server, that would include your teammates' threads." Harry, 26 December 2026: "Yes".
 
 - Done when: the image on amp-orbs-2 holds the released skill, later pushes reach it, and fresh threads in `chip-in` and one other project have it.
-- Stage: Requested. `chip-in` and `nanocode-agent` already run `orb/setup.sh` in their own setup. The other projects get it from the image.
-- Next step: thread T-01a240c2-bc5e-75f9-bd7b-4a4070cbb1a5 owns the server. It rebuilds the image from the released commit. Its scheduled build can reuse a cached step and miss a push to `amp-orb`, so that needs a fix too.
+- Stage: Deployed on 26 December 2026. The image built at 11:06 UTC holds `03f07ff`. Fresh threads in `chip-in` (workspace server entry) and `mobius` (personal one) have it.
+- The scheduled build now passes the head of `amp-orb` into the image build (`9e3b708` in `da-bao-jian/amp-fly-orbs`), so a push here reaches the image within 3 days. Next build: 29 December, 11:05 UTC.
+- Open: projects with a saved setup keep the old files until it expires, 72 hours after the first copy: `film-studio` by 27 December 01:13 UTC, `compute-pulse`, `git-rewind`, `mobius-room` and `abalone` by 28 December 18:36, `poolzero-gateway` by 29 December 04:11. `japan-gpu-report` should have it in its next thread. Clearing a project's snapshots makes it immediate, at the cost of one slow start. These projects were not checked in a fresh thread.
 
 ## Prebuilt binary for orbs
 
