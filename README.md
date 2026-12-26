@@ -144,6 +144,38 @@ plan limits) still apply.
 | `--deny-read` | | Extra folder the sandbox may not read (repeatable) |
 | `--no-sandbox` | off | Run with your full permissions |
 
+## nanoclimb: climb one score
+
+[nanoclimb](https://github.com/paradigmxyz/nanoclimb) pushes one number as far as it will go. It
+improves one or a few files against a script that prints a score, and when progress stalls it
+starts a new session that sees only the best files so far. Use it for problems with no known
+best answer (schedulers, solvers, packing, strategies). Use `swarm` for work across many files,
+and neither for an ordinary "make this faster".
+
+```text
+/nanoclimb keep lowering the cycle count in schedule.py, eval.py prints it, up to $10
+```
+
+The skill (`nanoclimb/SKILL.md`) runs `nanoclimb/climbctl.py`, not nanoclimb itself:
+
+- `plan` is free. It scores the current files four times and prints a proposal: the score, the
+  files that may change, the dollar cap (default $10) and the time limit (default 120 minutes).
+- `start` needs `--approved` with the user's words. One yes covers one run.
+- `stop`, the time limit and a killed launcher all end the workers too. nanoclimb alone leaves
+  them running, and forgets the open session's best result and spend.
+- Results stay in `~/.nanoclimb/runs/<id>/` until someone reviews the diff and copies the files.
+
+Workers run on Claude only. On a Claude plan the dollars measure usage at API prices; with
+`ANTHROPIC_API_KEY` alone they are real charges.
+
+`nanoclimb/install.sh` installs it. `orb/setup.sh` runs that in orbs, with prebuilt binaries. On a
+Mac, run it by hand; it compiles both tools (not tested yet). Runs need `CLAUDE_CODE_OAUTH_TOKEN`,
+which Claude Code hides from the commands it runs; Amp does not. The script installs its own
+`nanocode` in `~/.nanoclimb/bin`, because nanoclimb needs a newer revision than the one `swarm` is
+built on. To update, change both revisions and checksums in that script together and upload the
+nanoclimb binary (`cargo build --release --locked --target x86_64-unknown-linux-musl`, then `xz`)
+to the `orb` release under the name the script expects.
+
 ## Sandbox
 
 nanocode's shell runs commands with your user permissions, and workers run unattended. So

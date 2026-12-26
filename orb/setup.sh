@@ -1,6 +1,6 @@
 #!/bin/sh
-# Set up swarm in an Amp orb (Linux). Use it as a project's Pre-setup Script in Amp
-# (Project Settings -> Orb), so every orb of that project can run /swarm:
+# Set up swarm and nanoclimb in an Amp orb (Linux). Use it as a project's Pre-setup Script in Amp
+# (Project Settings -> Orb), so every orb of that project can run /swarm and /nanoclimb:
 #
 #   curl -fsSL https://raw.githubusercontent.com/da-bao-jian/nanocode-agent/amp-orb/orb/setup.sh | sh
 #
@@ -57,3 +57,6 @@ fi
 # directory that is always on PATH.
 if [ "$(id -u)" = 0 ]; then SUDO=; else SUDO=sudo; fi
 $SUDO ln -sf "$HOME/.cargo/bin/swarm" /usr/local/bin/swarm 2>/dev/null || true
+
+# nanoclimb is separate, so a failed download leaves swarm working.
+"$DIR/nanoclimb/install.sh" || echo "nanoclimb: not installed (see above); swarm is not affected"
